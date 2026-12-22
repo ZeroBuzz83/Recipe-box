@@ -23,9 +23,9 @@ Only people in the `members` table. The owner adds them from the Books page. To 
 update private.settings set open_to_all = true;
 ```
 
-## Reading recipes from photos
+## Reading recipes from photos and dictation
 
-The `supabase/functions/read-recipe` function sends photos to Claude. It needs an Anthropic API key, stored as the Edge Function secret `ANTHROPIC_API_KEY` in Supabase. Each person's monthly limit is `scan_limit` in `members`, and the limit for everyone together is:
+The `supabase/functions/read-recipe` function sends photos or dictated text to Claude. It needs an Anthropic API key, stored as the Edge Function secret `ANTHROPIC_API_KEY` in Supabase. Each person's monthly limit is `scan_limit` in `members`, and the limit for everyone together is:
 
 ```sql
 update private.settings set scan_total = 100;
