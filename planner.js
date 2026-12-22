@@ -40,9 +40,13 @@ window.Planner = (() => {
   const degrees = t => { const m = String(t).match(/(\d{2,3})\s*(?:°|º|degrees?|gradi|deg)?\s*(celsius|fahrenheit|c|f)?\b(?!\s*(?:min|g\b|ml|sec))/gi)?.map(x => x.match(/(\d+)\D*?(c|f)?[a-z]*$/i)).find(x => x && +x[1] >= 100 && +x[1] <= 550); if (!m) return null; const f = m[2]?.toLowerCase() === "f" || !m[2] && +m[1] > 260; return Math.round((f ? (m[1] - 32) / 1.8 : +m[1]) / 5) * 5; };
 
   // Fills in every step: the person's own numbers win, everything else is estimated.
-  const timing = steps => {
-    let front = [], pre = null, water = null, temp = null, prev = [];
-    return steps.map((s, i) => {
+  // parts: [{id, name}], such as crust and filling. Parts can be made side by side; a step that names an earlier part waits for it.
+  const JOIN = /\b(assembl\w*|final\w*|finish\w*|to serve|serving|put(ting)? (it )?together|montagg\w*|compos\w*|finitura)\b/i, COMBINE = /\b(assembl\w*|pour|fill|spread|top|spoon|arrange|layer|cover|combine|vers\w*|farc\w*|spalm\w*|ricopr\w*|unisc\w*)\b/i;
+  const timing = (steps, parts = []) => {
+    let front = [], pre = null, water = null, temp = null, prev = [], at = null; const ends = new Map(), used = new Set();
+    const says = (t, h) => { const n = (parts.find(p => p.id === h)?.name || "").toLowerCase().trim(), l = n.split(/\s+/).pop(); return n && [n, l.length > 3 ? l : n].some(w => (" " + t.toLowerCase().replace(/[^\p{L}\d]+/gu, " ") + " ").includes(" " + w + " ")); };
+    const out = steps.map((s, i) => {
+      if (parts.length && s.g !== at) { if (at != null) ends.set(at, front); at = s.g; front = []; prev = []; water = null; if (JOIN.test(parts.find(p => p.id === at)?.name || "")) for (const [h, f] of ends) { front.push(...f); used.add(h); } }
       const t = s.t || "", own = s.w != null, isPre = PRE.test(t) && !/\b(pan|skillet|grill|padella)\b/i.test(t), isWater = !isPre && WATER.test(t) && t.length < 130;
       const e = own ? { w: s.w, p: s.p || 0 } : guess(t);
       const uses = !isPre && OVEN.test(tidy(t).replace(OUT, " ")) && e.p > 0;
@@ -51,6 +55,7 @@ window.Planner = (() => {
       if (isPre || isWater) need = [];
       else if (MEANWHILE.test(t) && i) need = [...prev];
       else need = [...front];
+      for (const [h, f] of ends) if (h !== s.g && says(t, h)) { need = [...need, ...f]; used.add(h); }
       if (uses && pre != null) need.push(pre);
       if (!isWater && water != null && USES_WATER.test(t)) need.push(water);
       if (own && Array.isArray(s.need)) { const k = s.need.map(id => steps.findIndex(x => x.id === id)).filter(n => n >= 0 && n < i); if (k.length || !s.need.length) need = k; }
@@ -58,6 +63,10 @@ window.Planner = (() => {
       else { if (MEANWHILE.test(t)) front.push(i); else front = [i]; prev = need; }
       return { ...e, need: [...new Set(need)].sort((a, b) => a - b), oven: isPre || uses ? temp : null, pre: isPre, own };
     });
+    // A part nobody mentions still has to be ready before the last part is put together.
+    const last = steps.map((s, i) => i).filter(i => parts.length && steps[i].g === at), spare = [...ends].filter(([h]) => !used.has(h)).flatMap(([, f]) => f);
+    if (last.length && spare.length) { const i = last.find(i => COMBINE.test(steps[i].t || "") && !out[i].pre) ?? last.at(-1); if (!out[i].own) out[i].need = [...new Set([...out[i].need, ...spare])].sort((a, b) => a - b); }
+    return out;
   };
 
   const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
@@ -66,7 +75,7 @@ window.Planner = (() => {
      Returns {T, list:[{k, r, n, s, w, p, need, ...}], alone, clash}. Times are minutes from now. */
   const plan = (recipes, state = {}, pin = null) => {
     const all = new Map(), alias = {}; let alone = 0;
-    recipes.forEach((r, ri) => timing(r.steps).forEach((x, n) => { const k = r.id + "~" + r.steps[n].id; alone += x.w + x.p; all.set(k, { ...x, k, r: ri, n, need: x.need.map(m => r.id + "~" + r.steps[m].id) }); }));
+    recipes.forEach((r, ri) => timing(r.steps, r.parts).forEach((x, n) => { const k = r.id + "~" + r.steps[n].id; alone += x.w + x.p; all.set(k, { ...x, k, r: ri, n, need: x.need.map(m => r.id + "~" + r.steps[m].id) }); }));
     // One oven: heat it once for dishes that share a temperature.
     const heat = {};
     for (const x of all.values()) if (x.pre && x.oven && !x.need.length) { const h = heat[x.oven]; if (!h) heat[x.oven] = x; else { alias[x.k] = h.k; h.p = Math.max(h.p, x.p); (h.also ??= []).push(x.r); all.delete(x.k); } }
@@ -135,5 +144,5 @@ window.Planner = (() => {
     const list = todo.concat(run).map(x => ({ ...x, s: best.at.get(x.k).s, end: best.at.get(x.k).end, run: state[x.k]?.e != null })).sort((a, b) => a.s - b.s || a.w - b.w || b.end - a.end);
     return { T: best.T, fin: best.fin, list, alone, alias, clash, keys: [...all.keys()] };
   };
-  return { timing, plan, guess, degrees };
+  return { timing, plan, guess, degrees, said: t => minutes(tidy(t)) };
 })();

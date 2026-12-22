@@ -50,13 +50,14 @@ Rules:
 - ingredients: one entry per ingredient, in order. "q" is only the number as text, such as "2", "1 1/2" or "2-3". "u" is one of: ${UNITS}, or "" for none. Translate unit abbreviations from other languages to these when they mean the same thing (for example Italian "cucchiaio" is tbsp, "cucchiaino" is tsp, "hg" or "etto" means 100 g). Other measures (knob, splash, jar) go in the name with "u":"". When two measures are given, use the first and put the other in parentheses after the name.
 - "t" is the ingredient name first, then a comma and the preparation: "onion, finely chopped". Lowercase except proper names.
 - steps: split the method into short, separate actions in order. Keep every temperature, time and warning. Do not number them. If there is no method, use []. Each step also gets a timing, which is your estimate and must not change its text: ${TIMING}
+- part: when the recipe is made of separate components, such as crust, filling and assembly, give each ingredient and step the short name of its component, spelled the same way each time. Use the page's own headings where it has them. Keep each component's steps together, with assembly last. Use "" everywhere for a recipe that is a single component.
 - name: the title as written, or a plain descriptive name if there is none. desc: one short sentence describing the dish, in your own words, claiming nothing the page doesn't show.
 - category: one of ${JSON.stringify(cats)}, or "".
 - minutes: total time as a number only if the page states it or gives prep and cook times to add, else null. serves: number only if stated, else null.
 - ${english ? "Write everything in English, translating if needed. Keep the original title in parentheses if you translate it." : "Keep the language of the page."}
 
 Reply with only this JSON:
-{"found":true,"name":"","desc":"","category":"","minutes":null,"serves":null,"tags":[],"ingredients":[{"q":"","u":"","t":"","unsure":false}],"steps":[{"t":"","work":0,"wait":0,"needs":[]}],"unsure":[""],"other":[""]}
+{"found":true,"name":"","desc":"","category":"","minutes":null,"serves":null,"tags":[],"ingredients":[{"q":"","u":"","t":"","unsure":false,"part":""}],"steps":[{"t":"","work":0,"wait":0,"needs":[],"part":""}],"unsure":[""],"other":[""]}
 "tags" has at most 3 short lowercase words. "unsure" and "other" are [] when empty. If no recipe is readable, reply {"found":false}.`;
 
 Deno.serve(async (req: Request) => {
