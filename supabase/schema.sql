@@ -1,5 +1,5 @@
 -- Recipe box: tables and privacy rules. Run once on an empty Supabase project.
--- Then add yourself: insert into public.members values ('you@example.com', true);
+-- Then add yourself: insert into public.members values ('you@example.com', true, now(), 60);
 
 -- recipe_box_schema
 create schema if not exists private;
@@ -112,3 +112,58 @@ create function public.my_access() returns json language sql stable security inv
 $$;
 revoke all on function public.my_access() from public, anon;
 grant execute on function public.my_access() to authenticated;
+
+-- photo_reading_limits
+-- readings per calendar month (UTC). 0 = photo reading is off for that person.
+alter table public.members add column scan_limit int not null default 0 check (scan_limit between 0 and 200);
+update public.members set scan_limit = 60 where is_admin;
+alter table private.settings add column scan_total int not null default 100 check (scan_total >= 0);
+
+create table private.scans (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index scans_at on private.scans(at);
+create index scans_user on private.scans(user_id, at);
+alter table private.scans enable row level security;
+
+create function private.scans_left(p_user uuid, p_email text) returns int language sql stable security definer set search_path = '' as $$
+  select greatest(0, least(
+    coalesce((select scan_limit from public.members where email = lower(p_email)), 0)
+      - (select count(*) from private.scans where user_id = p_user and at >= date_trunc('month', now(), 'UTC')),
+    (select scan_total from private.settings) - (select count(*) from private.scans where at >= date_trunc('month', now(), 'UTC'))
+  ))::int
+$$;
+revoke all on function private.scans_left(uuid, text) from public;
+
+-- Only the read-recipe function (service_role) may take or give back a reading.
+create function public.claim_scan(p_user uuid, p_email text) returns bigint language plpgsql security definer set search_path = '' as $$
+declare r bigint;
+begin
+  perform pg_advisory_xact_lock(724001);
+  if private.scans_left(p_user, p_email) < 1 then return null; end if;
+  insert into private.scans(user_id) values (p_user) returning id into r;
+  return r;
+end $$;
+create function public.release_scan(p_id bigint) returns void language sql security definer set search_path = '' as $$ delete from private.scans where id = p_id $$;
+revoke all on function public.claim_scan(uuid, text), public.release_scan(bigint) from public, anon, authenticated;
+grant execute on function public.claim_scan(uuid, text), public.release_scan(bigint) to service_role;
+
+create function private.my_scans_left() returns int language sql stable security definer set search_path = '' as $$
+  select private.scans_left(auth.uid(), auth.jwt() ->> 'email')
+$$;
+revoke all on function private.my_scans_left() from public;
+grant execute on function private.my_scans_left() to authenticated;
+create or replace function public.my_access() returns json language sql stable security invoker set search_path = '' as $$
+  select json_build_object('member', private.is_member(), 'admin', private.is_admin(), 'scans', private.my_scans_left())
+$$;
+
+grant update (scan_limit) on public.members to authenticated;
+create policy "admins set limits" on public.members for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+
+-- my_access_scan_on
+create or replace function public.my_access() returns json language sql stable security invoker set search_path = '' as $$
+  select json_build_object('member', private.is_member(), 'admin', private.is_admin(), 'scans', private.my_scans_left(),
+    'scan_on', exists (select 1 from public.members m where m.email = lower(auth.jwt() ->> 'email') and m.scan_limit > 0))
+$$;

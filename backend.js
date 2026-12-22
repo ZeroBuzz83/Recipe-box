@@ -52,7 +52,7 @@ window.Backend = (() => {
       if (!u) return null;
       uid = u.id; email = u.email || "";
       const access = await ok(sb.rpc("my_access"));
-      return { id: uid, email, avatar: u.user_metadata?.avatar_url || "", member: !!access.member, admin: !!access.admin };
+      return { id: uid, email, avatar: u.user_metadata?.avatar_url || "", member: !!access.member, admin: !!access.admin, scans: access.scans || 0, scanOn: !!access.scan_on };
     },
     signIn: () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } }),
     signOut: () => sb.auth.signOut({ scope: "local" }),
@@ -95,9 +95,28 @@ window.Backend = (() => {
       async links(ids) { const l = await ok(sb.storage.from("photos").createSignedUrls(ids, 86400)); return Object.fromEntries(l.filter(x => x.signedUrl).map(x => [x.path, x.signedUrl])); }
     },
 
+    // Sends photos to the read-recipe function, which holds the API key.
+    async readRecipe({ images, only, english, cats }, signal) {
+      const b64 = blob => new Promise((y, n) => { const f = new FileReader(); f.onload = () => y(f.result.split(",")[1]); f.onerror = n; f.readAsDataURL(blob); });
+      const { data } = await sb.auth.getSession();
+      if (!data.session) throw { code: "session_expired" };
+      let r;
+      try {
+        r = await fetch(cfg.url + "/functions/v1/read-recipe", {
+          method: "POST", signal,
+          headers: { apikey: cfg.key, authorization: "Bearer " + data.session.access_token, "content-type": "application/json" },
+          body: JSON.stringify({ images: await Promise.all(images.map(b64)), only, english, cats })
+        });
+      } catch { throw { code: signal?.aborted ? "cancelled" : "unavailable" }; }
+      const out = await r.json().catch(() => null);
+      if (!r.ok) throw { code: out?.code && typeof out.code === "string" ? out.code : r.status === 401 ? "session_expired" : "unavailable" };
+      return out;
+    },
+
     people: {
-      list: () => ok(sb.from("members").select("email,is_admin").order("email")),
+      list: () => ok(sb.from("members").select("email,is_admin,scan_limit").order("email")),
       add: e => ok(sb.from("members").insert({ email: e.trim().toLowerCase() })),
+      scans: (e, n) => ok(sb.from("members").update({ scan_limit: n }).eq("email", e)),
       remove: e => ok(sb.from("members").delete().eq("email", e))
     }
   };
