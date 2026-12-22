@@ -4,6 +4,7 @@ A recipe book, menu planner and grocery list for phones, tablets and computers. 
 
 - `index.html`: the app
 - `backend.js`: talks to Supabase (sign-in, recipes, photos)
+- `planner.js`: estimates step times and works out the cooking order
 - `config.js`: the Supabase address and publishable key. Both are safe to be public.
 - `supabase/schema.sql`: the database tables and privacy rules, for reference or to set up a copy
 

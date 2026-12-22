@@ -96,7 +96,7 @@ window.Backend = (() => {
     },
 
     // Sends photos to the read-recipe function, which holds the API key.
-    async readRecipe({ images, only, english, cats }, signal) {
+    async readRecipe({ images = [], only, english, cats, steps }, signal) {
       const b64 = blob => new Promise((y, n) => { const f = new FileReader(); f.onload = () => y(f.result.split(",")[1]); f.onerror = n; f.readAsDataURL(blob); });
       const { data } = await sb.auth.getSession();
       if (!data.session) throw { code: "session_expired" };
@@ -105,7 +105,7 @@ window.Backend = (() => {
         r = await fetch(cfg.url + "/functions/v1/read-recipe", {
           method: "POST", signal,
           headers: { apikey: cfg.key, authorization: "Bearer " + data.session.access_token, "content-type": "application/json" },
-          body: JSON.stringify({ images: await Promise.all(images.map(b64)), only, english, cats })
+          body: JSON.stringify({ images: await Promise.all(images.map(b64)), only, english, cats, steps })
         });
       } catch { throw { code: signal?.aborted ? "cancelled" : "unavailable" }; }
       const out = await r.json().catch(() => null);
