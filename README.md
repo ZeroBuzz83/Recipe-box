@@ -32,3 +32,8 @@ update private.settings set scan_total = 100;
 ```
 
 Never commit a secret key (`sb_secret_...` or `service_role`) to this repository.
+
+
+## Releasing a change
+
+Raise the number in both `version.json` and `VERSION` in `index.html`. Open copies of the app then offer an update.
