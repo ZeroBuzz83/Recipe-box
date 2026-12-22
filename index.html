@@ -309,7 +309,7 @@ function vList(first){
  <select id="bk" aria-label="Whose recipes"></select><select id="mx" aria-label="Maximum time">${[[0,'Any time'],[20,'Up to 20 min'],[30,'Up to 30 min'],[45,'Up to 45 min'],[60,'Up to 1 hour'],[120,'Up to 2 hours']].map(([v,l])=>`<option value="${v}"${v===S.max?' selected':''}>${l}</option>`).join('')}</select></div>
  <div id="ch" class="chips"></div><div id="ic" class="row"></div><div id="res"></div>`;
  const A=all(),n=Object.keys(A).length;
- paint($('#tb'),`<button id="pk" data-a="pick" aria-pressed="${S.pick}">${S.pick?'Stop selecting':'Create menu'}</button>${canScan?'<button data-a="scan">From a photo</button>':''}<a class="b go" href="#new">New recipe</a>`);
+ paint($('#tb'),'<a class="b go" href="#new">New recipe</a>');
  const bs=Object.keys(S.books).filter(u=>u!==S.uid&&Object.keys(S.pub[u]||{}).length);
  paint($('#bk'),`<option value="">All books</option>${S.uid?`<option value="me"${S.book==='me'?' selected':''}>My book</option>`:''}${bs.map(u=>`<option value="${esc(u)}"${S.book===u?' selected':''}>${esc(bookName(u))}</option>`).join('')}`);
  const used=new Set(Object.values(A).map(r=>r.cat));
@@ -563,7 +563,7 @@ const sure=(t,p,l,fn)=>{ask(`<form><h2>${esc(t)}</h2><p>${esc(p)}</p><div class=
 const setSel=(id,p)=>{const m=clone(S.menu);p?m.sel[id]=p:delete m.sel[id];priv('menu',m)};
 const newDraftOk=(fn)=>{const d=D?.isNew?D:LS.get(slot(''),null);if(d&&(d.name||d.ings?.length||d.steps?.some(x=>x.t)))sure('Replace your unsaved recipe?',`“${d.name||'Untitled'}” hasn’t been saved. Reading a new recipe will replace it.`,'Replace it',fn);else fn()};
 /* phones keep old copies of the page, so ask the site which version is current */
-const VERSION=13;let newest=VERSION,asked0=0;const checkNew=async()=>{if(Date.now()-asked0<6e4)return;asked0=Date.now();try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(v>VERSION){newest=v;$('#new').hidden=false}}catch{}};
+const VERSION=14;let newest=VERSION,asked0=0;const checkNew=async()=>{if(Date.now()-asked0<6e4)return;asked0=Date.now();try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(v>VERSION){newest=v;$('#new').hidden=false}}catch{}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()});checkNew();
 const ACT={
  bon(){redo(()=>D.batch={makes:+D.serves||12,per:12,at:1});$('#bp').focus()},boff(){redo(()=>{D.batch=false;D.steps.forEach(x=>delete x.b)})},
