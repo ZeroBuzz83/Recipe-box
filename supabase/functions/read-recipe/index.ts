@@ -47,12 +47,12 @@ const rules = (spoken: boolean, english: boolean, cats: string[]) => `- ingredie
 - steps: ${spoken ? "write the method as short, clear, separate instructions in order, without the filler of speech and without adding anything" : "split the method into short, separate actions in order"}. Keep every temperature, time and warning. Do not number them. If there is no method, use []. Each step also gets a timing, which is your estimate and must not change its text: ${TIMING}
 - part: when the recipe is made of separate components, such as crust, filling and assembly, give each ingredient and step the short name of its component, spelled the same way each time. Use the ${spoken ? "speaker's own names for them" : "page's own headings"} where there are any. Keep each component's steps together, with assembly last. Use "" everywhere for a recipe that is a single component.
 - name: the title as ${spoken ? "said" : "written"}, or a plain descriptive name if there is none. desc: one short sentence describing the dish, in your own words, claiming nothing the ${spoken ? "speaker didn't say" : "page doesn't show"}.
-- category: one of ${JSON.stringify(cats)}, or "".
+- categories: every one of ${JSON.stringify(cats)} that clearly fits, at most 3, best fit first. Cookies are both Baking and Dessert, for example. Use [] if none fits.
 - minutes: total time as a number only if the ${spoken ? "speaker" : "page"} states it or gives prep and cook times to add, else null. serves: number only if stated, else null.
 - ${english ? "Write everything in English, translating if needed. Keep the original title in parentheses if you translate it." : "Keep the language of the original."}
 
 Reply with only this JSON:
-{"found":true,"name":"","desc":"","category":"","minutes":null,"serves":null,"tags":[],"ingredients":[{"q":"","u":"","t":"","unsure":false,"part":""}],"steps":[{"t":"","work":0,"wait":0,"needs":[],"part":""}],"unsure":[""],"other":[""]}
+{"found":true,"name":"","desc":"","categories":[],"minutes":null,"serves":null,"tags":[],"ingredients":[{"q":"","u":"","t":"","unsure":false,"part":""}],"steps":[{"t":"","work":0,"wait":0,"needs":[],"part":""}],"unsure":[""],"other":[""]}
 "tags" has at most 3 short lowercase words. "unsure" and "other" are [] when empty. If no recipe is readable, reply {"found":false}.`;
 
 const prompt = (n: number, only: string, english: boolean, cats: string[]) => `The attached photo${n > 1 ? "s show the pages" : " shows a page"} of a recipe, printed or handwritten. Transcribe it into JSON for a recipe app.
