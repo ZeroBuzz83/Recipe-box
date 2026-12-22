@@ -37,12 +37,12 @@ nav{display:flex;gap:4px}nav a{color:inherit;text-decoration:none;font-weight:60
 nav a[aria-current]{background:light-dark(#2b1230,#ffd84d);color:light-dark(#fff,#2b1230)}
 #who{display:inline-flex;align-items:center;gap:8px;color:inherit;font-weight:600;text-decoration:none;min-height:44px}
 #who img{width:32px;height:32px;border-radius:50%}
-@media(max-width:640px){nav{order:3;width:100%}nav{gap:2px}nav a{flex:1 0 auto;text-align:center;padding-inline:5px;font-size:15px}}
+nav .ct:not(:empty){display:inline-block;margin-left:5px;font-size:13px;line-height:18px;min-width:18px;padding:0 4px;border-radius:9px;background:#c9281b;color:#fff;text-align:center}@media(max-width:380px){nav a{font-size:14px!important;padding-inline:3px!important}}@media(max-width:640px){nav{order:3;width:100%}nav{gap:2px}nav a{flex:1 0 auto;text-align:center;padding-inline:5px;font-size:15px}}
 main{padding-block:26px 120px;min-height:80vh}
 .note{background:var(--panel);border-radius:12px;padding:12px 16px;margin-bottom:18px}
 </style>
 <header><div class="wrap"><a class="brand" href="#recipes">Recipe box</a>
-<nav><a href="#recipes">Recipes</a><a href="#menu">Menu<span id="mc"></span></a><a href="#ingredients">Ingredients</a><a href="#books">Books</a></nav>
+<nav><a href="#recipes">Recipes</a><a href="#menu">Menu<span id="mc" class="ct"></span></a><a href="#groceries">Groceries<span id="gc" class="ct"></span></a><a href="#ingredients">Ingredients</a></nav>
 <a id="who" href="#books">Sign in</a></div><div id="tray"></div></header>
 <main class="wrap"><p id="note" class="note" role="status" hidden></p><div id="view"><p class="soft">Opening your recipes…</p></div></main>
 <style>
@@ -99,8 +99,9 @@ form.edit{display:grid;gap:34px;max-width:860px}.edit section{display:grid;gap:1
 .tmr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 0}.steps .has,.todo .has{border-left:8px solid var(--c);padding-left:12px}.todo .tmr{margin:-4px 0 14px 44px}
 .now.tc{background:var(--c);color:#fff}.now.tc .soft{color:inherit;opacity:.95}.now.tc button{color:var(--ink)}.now.tc .go{background:#fff;color:#2b1230;border-color:#fff}.ring{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 5px light-dark(#2b1230,#fff)}}
 .save{position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line)}
-.gro h3{margin:22px 0 2px}.ml li{display:grid;grid-template-columns:1fr auto 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.ml a{color:inherit;font-weight:600;overflow-wrap:anywhere}
+.gro h3{margin:22px 0 2px}@media(min-width:760px){.shop{columns:2;column-gap:48px}.shop section{break-inside:avoid-column}}.ml li{display:grid;grid-template-columns:1fr auto 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.ml a{color:inherit;font-weight:600;overflow-wrap:anywhere}
 .bk{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:14px}.bk button{display:block;text-align:left;padding:18px;background:var(--panel);border-color:transparent;overflow-wrap:anywhere}
+.gro .on b{font-weight:600}.gro input[type=checkbox],.hv input{width:26px;height:26px}.hv li{border-bottom:1px solid var(--line)}.hv label{display:flex;gap:12px;padding:11px 0;cursor:pointer}.hv label:has(:checked){opacity:.5;text-decoration:line-through}.foot{position:sticky;bottom:-22px;background:var(--bg);padding:12px 0 20px;margin-bottom:-22px}
 dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:22px;width:min(480px,calc(100vw - 32px))}dialog.big{width:auto;max-width:94vw;padding:10px}dialog::backdrop{background:#1d0f22b8}dialog form{display:grid;gap:14px}dialog.big img{max-width:100%;max-height:78vh;display:block;border-radius:12px}
 #toast{position:fixed;z-index:20;left:50%;bottom:84px;transform:translateX(-50%);background:#2b1230;color:#fff;border:1px solid #fff5;border-radius:12px;padding:12px 18px;max-width:calc(100vw - 32px);width:max-content}
 </style>
@@ -225,7 +226,7 @@ const sign=async()=>{const ids=[...asked];try{const l=await B.photos.links(ids);
 const pic=r=>`<span class="pic">${r.photo?`<img data-ph="${esc(r.photo)}" src="${src(r.photo)}" alt="" loading="lazy">`:art(r.cat)}</span>`;
 
 /* ---------- state and storage ---------- */
-const S={ready:0,signed:0,uid:null,can:null,books:{},own:{},pub:{},names:{},weights:{},lib:{},run:null,timers:[],at:{},menu:{sel:{},have:{},extra:[]},cook:{},unit:LS.get('unit','as'),
+const S={ready:0,signed:0,uid:null,can:null,books:{},own:{},pub:{},names:{},weights:{},lib:{},run:null,timers:[],at:{},shop:{e:[],x:[],done:{}},menu:{sel:{},have:{},extra:[]},cook:{},unit:LS.get('unit','as'),
  q:'',cat:'',ings:[],max:0,book:LS.get('book',''),pick:false};
 let canScan=0,SRC=null,SC=null,D=null,db,assets,dl,user;
 const bookName=u=>S.books[u]?.title||S.names[u]?.name||'Someone';
@@ -248,11 +249,13 @@ const canSave=()=>!!S.member;
 const why=e=>e?.code==='too_big'?'That recipe is too long to save. Shorten it and try again.':e?.code==='denied'?'This account isn’t allowed to save that. Sign out and back in, or ask whoever invited you.':'That didn’t save. Check your connection and try again.';
 /* menu, cooking progress and weights: private to the person; one write at a time */
 const dirty={},tm={};
-const priv=(id,val)=>{if(id==='menu')S.menu=val;else if(id==='weights')S.weights=val.m;else if(id==='library')S.lib=val.items;else if(id==='run')S.run=val.at?val:null;else if(id==='timers')S.timers=val.list;else S.cook[id.slice(5)]=val;dirty[id]=val;clearTimeout(tm[id]);tm[id]=setTimeout(()=>flush(id),id==='run'||id==='timers'?0:350);render();hints()};
-const busy={};const flush=async id=>{if(busy[id])return;const v=dirty[id];if(!v)return;
+const priv=(id,val)=>{if(id==='menu')S.menu=val;else if(id==='weights')S.weights=val.m;else if(id==='library')S.lib=val.items;else if(id==='run')S.run=val.at?val:null;else if(id==='timers')S.timers=val.list;else if(id==='shop')S.shop=val;else S.cook[id.slice(5)]=val;dirty[id]=val;clearTimeout(tm[id]);tm[id]=setTimeout(()=>flush(id),id==='run'||id==='timers'?0:350);render();hints()};
+const busy={};let warned=0;const flush=async id=>{if(busy[id])return;const v=dirty[id];if(!v)return;
  if(!canSave()){LS.set('p-'+id,v);delete dirty[id];return}
- busy[id]=1;try{await B.saveState(id,v)}catch(e){LS.set('p-'+id,v);toast(why(e))}busy[id]=0;if(dirty[id]===v)delete dirty[id];else flush(id)};
-const take=(id,v)=>{if(dirty[id])return;v=clone(v);if(id==='menu')S.menu={sel:{},have:{},extra:[],...v};else if(id==='weights')S.weights=v.m||{};else if(id==='library')S.lib=v.items||{};else if(id==='run')S.run=v.at&&v.ids?v:null;else if(id==='timers')S.timers=list(v.list).filter(t=>+t?.e);else if(id.startsWith('cook-'))S.cook[id.slice(5)]=v};
+ busy[id]=1;LS.set('p-'+id,v);let ok=1;try{await B.saveState(id,v);if(warned){warned=0;toast('Back online. Everything is saved.')}}catch(e){if(e?.code==='denied'||e?.code==='too_big'){toast(why(e));delete dirty[id]}else{ok=0;if(!warned){warned=1;toast('No connection. Your changes are kept on this device and will be saved when it’s back.')}setTimeout(()=>flush(id),12000)}}
+ busy[id]=0;if(!ok)return;if(!dirty[id]||dirty[id]===v){delete dirty[id];LS.set('p-'+id,null)}else flush(id)};
+addEventListener('online',()=>{for(const id in dirty)flush(id)});
+const take=(id,v)=>{if(dirty[id])return;v=clone(v);if(id==='menu')S.menu={sel:{},have:{},extra:[],...v};else if(id==='weights')S.weights=v.m||{};else if(id==='library')S.lib=v.items||{};else if(id==='run')S.run=v.at&&v.ids?v:null;else if(id==='timers')S.timers=list(v.list).filter(t=>+t?.e);else if(id==='shop')S.shop={e:list(v.e),x:list(v.x),done:v.done||{}};else if(id.startsWith('cook-'))S.cook[id.slice(5)]=v};
 const note=m=>{const n=$('#note');n.hidden=!m;n.textContent=m||''};
 const rec=(d,by)=>{return{...norm(d.data()),id:d.id,by}};
 
@@ -265,9 +268,9 @@ async function start(){
   const me=await B.session();S.ready=1;
   if(!me){clearTimeout(slow);render();return}
   Object.assign(S,{uid:me.id,email:me.email,member:me.member,admin:me.admin,scans:me.scans});canScan=me.scanOn?4:0;
-  $('#who').innerHTML=`${/^https:/.test(me.avatar)?`<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">`:''}My book`;
+  $('#who').innerHTML=`${/^https:/.test(me.avatar)?`<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">`:''}Books`;
   if(!me.member){clearTimeout(slow);render();return}
-  S.ready=0;render();for(const k of['menu','weights','library','run','timers'])if(LS.get('p-'+k))take(k,LS.get('p-'+k));
+  S.ready=0;render();for(const k of['menu','weights','library','run','timers','shop']){const v=LS.get('p-'+k);if(v){take(k,v);dirty[k]=v}}
   await B.load();assets=B.photos;dl={save:async f=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.data],{type:f.type||'text/plain'}));a.download=f.filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}};
   const subs={};let first=1;const go=()=>{if(!first)render()};
   B.watch('own',s=>{S.own={};s.docs.forEach(d=>S.own[d.id]=rec(d,S.uid));go()});
@@ -275,7 +278,7 @@ async function start(){
   B.watch('books',s=>{S.books={};s.docs.forEach(d=>S.books[d.id]=d.data());for(const u in S.pub)if(!S.books[u])delete S.pub[u];
    for(const u in S.books)if(!subs[u]){subs[u]=1;setTimeout(()=>B.watch('pub:'+u,x=>{S.pub[u]={};x.docs.forEach(d=>S.pub[u][d.id]=rec(d,u));go()}))}go()});
   if(S.admin)B.people.list().then(l=>{S.people=l;render()},()=>{});
-  setTimeout(()=>{first=0;clearTimeout(slow);note('');S.ready=1;render()},5);
+  setTimeout(()=>{first=0;clearTimeout(slow);note('');S.ready=1;render();for(const k in dirty)flush(k)},5);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)B.refresh()});
  }catch(e){clearTimeout(slow);note('Your recipes couldn’t be loaded. Check your connection and reload the page. If it keeps happening, the database may be paused.')}
 }
@@ -313,7 +316,7 @@ function vRecipe(id){
  const TM=P.timing(r.steps,r.parts),c=ck(id),p=c.p||r.serves||1,nL=loads(r,p),pl=r.steps.length?P.plan([{...r,loads:nL}]):null,k=p/(r.serves||1),me=mine(r),pb=isPub(r);
  paint($('#view'),`<div class="head">${pic(r)}<div><p class="soft">${[r.cat,...(r.tags||[])].filter(Boolean).map(esc).join(' · ')}</p><h1>${esc(r.name)}</h1><div class="facts">${r.time?`<p><b>${mins(r.time)}</b>Time</p>`:''}${!r.time&&pl?`<p><b>${mins(Math.round(pl.T))}</b>Time (estimate)</p>`:''}<p><b>${r.serves||1}</b>Portions</p>${r.batch?`<p><b>${nL}</b>Batch${nL>1?'es':''}</p>`:''}</div>${r.desc?`<p>${esc(r.desc)}</p>`:''}
  <p class="sm">${me?`<span class="tag ${pb?'pub':''}">${pb?'Published':'Private'}</span> ${pb?'Everyone who can open this app can see it.':'Only you can see it.'}`:`From ${esc(bookName(r.by))}`}</p>
- <div class="row">${r.steps.length?`<button class="go" data-a="cook" data-v="${id}">Cook</button>`:''}<button id="am" data-a="sel" data-v="${id}">${id in S.menu.sel?'In menu ✓':'Add to menu'}</button>${me?`<button id="pb" data-a="publish" data-v="${id}">${pb?'Make private':'Publish'}</button><a class="b" href="#edit-${id}">Edit</a><button class="bad" data-a="del" data-v="${id}">Delete</button>`:`<button data-a="copy" data-v="${id}">Save a copy to my book</button>`}</div></div></div>
+ <div class="row">${r.steps.length?`<button class="go" data-a="cook" data-v="${id}">Cook</button>`:''}${r.ings.length?`<button data-a="shopone" data-v="${id}">Add to grocery list</button>`:''}<button id="am" data-a="sel" data-v="${id}">${id in S.menu.sel?'In menu ✓':'Add to menu'}</button>${me?`<button id="pb" data-a="publish" data-v="${id}">${pb?'Make private':'Publish'}</button><a class="b" href="#edit-${id}">Edit</a><button class="bad" data-a="del" data-v="${id}">Delete</button>`:`<button data-a="copy" data-v="${id}">Save a copy to my book</button>`}</div></div></div>
  <div class="cols"><section class="side"><h2>Ingredients</h2><div class="tool"><span class="num"><button id="pm" data-a="por" data-v="-1" aria-label="Fewer portions">−</button><output>${p}</output><button id="pp" data-a="por" data-v="1" aria-label="More portions">+</button> portions</span>${seg()}</div>
  ${group(r,r.ings).map(([q,L])=>`${q?`<h3 class="pt">${esc(q.name)}</h3>`:''}<ul class="ing">${L.map(([i,n])=>{const a=amount(i,k,S.unit);return`<li><span class="it"><b>${esc(a.s)}</b> ${esc(conv(i.t))}</span>${a.miss?`<button class="txt sm" data-a="weigh" data-v="${esc(i.t)}">Set weight</button>`:''}</li>`}).join('')}</ul>`).join('')}${r.ings.length?'':'<p class="soft">No ingredients yet</p>'}</section>
  <section><div class="row"><h2 style="margin-right:auto">Preparation</h2></div>${r.steps.length?`<div class="tool">${seg('v')}</div>`:''}
@@ -474,27 +477,43 @@ async function readScan(only){
 async function putStep(rid,sid,ph){const r=clone(S.own[rid]);delete r._h;delete r.id;delete r.by;const s=r.steps.find(x=>x.id===sid);if(!s)return;s.ph=[...(s.ph||[]),ph];r.updated=Date.now();try{await ownDoc(rid).set(r)}catch(e){toast(why(e))}}
 
 /* ---------- menu and groceries ---------- */
-function groceries(){
- const A=all(),G={};
- for(const id in S.menu.sel){const r=A[id];if(!r)continue;const k=S.menu.sel[id]/(r.serves||1);
-  for(const i of r.ings){const can=i.u==='can',id2=can?words(bare(i.t))+' can':key(i.t);if(!id2.trim())continue;const g=G[id2]??={k:id2,name:can?bare(i.t):clean(i.t),a:food(i.t).a,from:new Set,w:0,v:0,vg:0,okv:1,wmet:0,vmet:0,vus:0,d:dens(i),c:{}};g.from.add(r.name);
-   const n=num(i.q),x=U[i.u]||{};if(n==null)continue;const q=n*k;if(x.w){g.w+=q*x.w;if(x.m)g.wmet=1}else if(x.v){g.v+=q*x.v;if(x.m)g.vmet=1;else g.vus=1}else g.c[i.u]=(g.c[i.u]||0)+q}}
+const ek=e=>e.u==='can'?words(bare(e.t))+' can':key(e.t);
+const entriesOf=ids=>{const A=all();return Object.keys(ids).filter(i=>A[i]).flatMap(i=>{const r=A[i],k=ids[i]/(r.serves||1);return r.ings.filter(x=>ek(x).trim()).map(x=>{const n=num(x.q);return{id:uid6(),rid:i,r:r.name,n:n==null?null:+(n*k).toFixed(4),u:x.u||'',t:x.t,...(x.d?{d:x.d}:{})}})})};
+function sums(E){
+ const G={};
+ for(const i of E){const id2=ek(i),g=G[id2]??={k:id2,name:i.u==='can'?bare(i.t):clean(i.t),a:food(i.t).a,from:new Set,w:0,v:0,wmet:0,vmet:0,vus:0,d:dens(i),c:{}};g.from.add(i.r);
+   const q=i.n,x=U[i.u]||{};if(q==null)continue;if(x.w){g.w+=q*x.w;if(x.m)g.wmet=1}else if(x.v){g.v+=q*x.v;if(x.m)g.vmet=1;else g.vus=1}else g.c[i.u]=(g.c[i.u]||0)+q}
  return Object.values(G).map(g=>{let{w,v,d}=g;const m=S.unit,p=[];if(d){if(v&&(m==='g'||m==='as'&&w)){w+=v/236.588*d;v=0}else if(m==='cup'&&w){v+=w/d*236.588;w=0}}
   if(w||v)delete g.c.pinch;for(const u in g.c)p.push(say(Math.max(u==='pinch'?0:1,Math.ceil(g.c[u]-.05)),u));
   if(w)p.push(m==='g'||m!=='cup'&&(g.wmet||!g.w)?metW(w):usW(w));if(v)p.push(m==='g'||m!=='cup'&&!g.vus?metVol(v):usVol(v));
   return{...g,amt:p.join(' + ')||'as needed',name:g.name[0].toUpperCase()+g.name.slice(1),miss:m==='g'&&v&&!d}}).sort((a,b)=>a.name.localeCompare(b.name))}
 const AIS=[...Object.keys(FOOD),'Other'];
-const listText=()=>{const A=all(),L=groceries().filter(g=>!S.menu.have[g.k]),x=S.menu.extra.filter(e=>!S.menu.have['+'+e.id]);return['Grocery list','For '+Object.keys(S.menu.sel).filter(i=>A[i]).map(i=>`${A[i].name} (${S.menu.sel[i]} portions)`).join(', '),...AIS.flatMap(a=>{const g=L.filter(x=>x.a===a);return g.length?['',a,...g.map(x=>`- ${x.name}: ${x.amt}`)]:[]}),...(x.length?['','Also',...x.map(e=>'- '+e.t)]:[])].join('\n')};
+const shopL=()=>{const L=sums(S.shop.e);return{L}};
+const listText=()=>{const L=shopL().L.filter(g=>!S.shop.done[g.k]),x=S.shop.x.filter(e=>!S.shop.done['+'+e.id]),f=[...new Set(S.shop.e.map(e=>e.r))];return['Grocery list',...(f.length?['For '+f.join(', ')]:[]),...AIS.flatMap(a=>{const g=L.filter(x=>x.a===a);return g.length?['',a,...g.map(x=>`- ${x.name}: ${x.amt}`)]:[]}),...(x.length?['','Also',...x.map(e=>'- '+e.t)]:[])].join('\n')};
+/* the pop-up: tick what you have, the rest goes on the list */
+let HV=null;
+const hvList=()=>{const L=sums(HV.E=entriesOf(HV.ids));return AIS.flatMap(a=>L.filter(x=>x.a===a)).map((x,n)=>`<li><label><input type="checkbox" id="hv${n}" data-a="hv" data-v="${esc(x.k)}"${HV.have.has(x.k)?' checked':''}><span><b>${esc(x.name)}</b> ${esc(x.amt)}</span></label></li>`).join('')};
+const hvSize=()=>{const A=all(),one=Object.keys(HV.ids),solo=one.length===1&&A[one[0]],at=m=>one.every(i=>Math.abs(HV.ids[i]-HV.base[i]*m)<.01);
+ return`<div class="row"><div class="seg" role="group" aria-label="How much to make">${[[.5,'½×'],[1,'1×'],[2,'2×'],[3,'3×'],[4,'4×']].map(([m,l])=>`<button type="button" id="hx${m*2}" data-a="hvmul" data-v="${m}" aria-pressed="${at(m)}">${l}</button>`).join('')}</div>${solo?`<label class="row">or <input id="hvp" type="number" min="1" max="2000" inputmode="numeric" style="width:92px" value="${+HV.ids[one[0]].toFixed(1)}"> portions</label>`:''}</div>`};
+const hvDraw=()=>{paint($('#hvs'),hvSize());paint($('#hvl'),hvList());ACT.hv()};
+const haveDlg=(ids,base,title)=>{if(!entriesOf(ids).length){toast('There are no ingredients to add yet.');return}HV={ids,base,have:new Set(['water'])};const again=S.shop.e.some(e=>e.rid in ids);
+ ask(`<form><h2>Add to grocery list</h2><p><b>${esc(title)}</b>${again?'<br><span class="soft sm">Already on your list, so its amounts will be replaced.</span>':''}</p><div id="hvs"></div><p>Tick what you already have. Everything else goes on the list.</p><ul class="hv" id="hvl"></ul><div class="row foot"><button class="go" id="hvgo"></button><button type="button" data-a="shut">Cancel</button></div></form>`);hvDraw();
+ $('#dlg').onsubmit=e=>{e.preventDefault();const have=HV.have,add=HV.E.filter(x=>!have.has(ek(x))),keys=new Set(add.map(ek)),d={...S.shop.done};
+  // Drop this recipe's old amounts, and anything already bought that is needed again.
+  const old=S.shop.e.filter(x=>!(x.rid in HV.ids)&&!(d[ek(x)]&&keys.has(ek(x))));for(const k of keys)delete d[k];
+  const mx=Object.keys(HV.ids).length>1||cur==='menu'?list(S.menu.extra).map(x=>({id:x.id,t:x.t})):[];shut();priv('shop',{e:[...old,...add],x:[...S.shop.x,...mx],done:d});if(mx.length)priv('menu',{...clone(S.menu),extra:[]});toast(keys.size?`${keys.size} item${keys.size>1?'s':''} added to your grocery list.`:'Nothing to add. You have everything.')}};
 function vMenu(){
- const A=all(),ids=Object.keys(S.menu.sel).filter(i=>A[i]),L=groceries(),tot=L.length+S.menu.extra.length,hv=L.filter(g=>S.menu.have[g.k]).length+S.menu.extra.filter(e=>S.menu.have['+'+e.id]).length;
- const li=(k,b,s,x='')=>`<li><label class="${S.menu.have[k]?'on':''}"><input type="checkbox" id="g-${esc(k)}" data-a="have" data-v="${esc(k)}"${S.menu.have[k]?' checked':''}><span>${b}${s?`<span class="soft sm" style="display:block">${s}</span>`:''}</span></label>${x}</li>`;
- if(!$('#mv'))$('#view').innerHTML='<div id="mv"></div><form id="xf" class="row" style="margin-top:20px;max-width:560px"><input id="xi" class="grow" placeholder="Add something else, like dish soap" aria-label="Add another item"><button>Add</button></form>';
- $('#xf').hidden=!ids.length&&!S.menu.extra.length;
- paint($('#mv'),!ids.length&&!S.menu.extra.length?`<div class="empty"><span class="pic">${art('Main')}</span><div><h1>Plan a menu</h1><p>Pick a few recipes and their ingredients are added up into one grocery list.</p><button class="go" data-a="pickgo">Choose recipes</button></div></div>`:
- `<div class="top"><h1>Menu and groceries</h1>${S.run?'<a class="b go" href="#cook">Continue cooking</a>':ids.some(i=>A[i].steps.length)?'<button class="go" data-a="cook" data-v="">Cook this menu</button>':''}<button data-a="pickgo">Change recipes</button><button class="bad" data-a="clearmenu">Clear</button></div><div class="cols"><section class="side"><h2>On the menu</h2><ul class="ml">${ids.map(i=>`<li><a href="#recipe-${i}">${esc(A[i].name)}</a><span class="num"><button id="m-${i}" data-a="mp" data-v="${i}" data-d="-1" aria-label="Fewer portions">−</button><output>${S.menu.sel[i]}</output><button id="p-${i}" data-a="mp" data-v="${i}" data-d="1" aria-label="More portions">+</button></span><button class="sq" data-a="sel" data-v="${i}" aria-label="Remove ${esc(A[i].name)}">×</button></li>`).join('')}</ul><p class="soft sm" style="margin-top:8px">The number is how many portions to shop for.</p></section>
- <section class="gro"><div class="row"><h2 style="margin-right:auto">Grocery list</h2><span class="soft">${tot-hv} to buy</span></div><div class="tool">${seg()}<button class="go" data-a="copylist">Copy list</button>${dl?'<button data-a="savelist">Save as file</button>':''}</div><p class="soft sm">Check off what you already have. Checked items are left out when you export.</p>
- ${AIS.map(a=>{const g=L.filter(x=>x.a===a);return g.length?`<h3>${a}</h3><ul>${g.map(x=>li(x.k,`<b>${esc(x.name)}</b> ${esc(x.amt)}`,esc([...x.from].join(', ')),x.miss?`<button class="txt sm" data-a="weigh" data-v="${esc(x.name)}">Set weight</button>`:'')).join('')}</ul>`:''}).join('')}
- ${S.menu.extra.length?`<h3>Also</h3><ul>${S.menu.extra.map(e=>li('+'+e.id,`<b>${esc(e.t)}</b>`,'',`<button class="sq txt" data-a="unx" data-v="${esc(e.id)}" aria-label="Remove ${esc(e.t)}">×</button>`)).join('')}</ul>`:''}</section></div>`);
+ const A=all(),ids=Object.keys(S.menu.sel).filter(i=>A[i]);
+ paint($('#view'),!ids.length?`<div class="empty"><span class="pic">${art('Main')}</span><div><h1>Plan a menu</h1><p>Pick a few recipes to cook together or shop for in one go.</p><button class="go" data-a="pickgo">Choose recipes</button></div></div>`:
+ `<div class="top"><h1>Menu</h1>${S.run?'<a class="b go" href="#cook">Continue cooking</a>':ids.some(i=>A[i].steps.length)?'<button class="go" data-a="cook" data-v="">Cook this menu</button>':''}<button data-a="shopmenu">Add to grocery list</button></div><ul class="ml" style="max-width:720px">${ids.map(i=>`<li><a href="#recipe-${i}">${esc(A[i].name)}</a><span class="num"><button id="m-${i}" data-a="mp" data-v="${i}" data-d="-1" aria-label="Fewer portions">−</button><output>${S.menu.sel[i]}</output><button id="p-${i}" data-a="mp" data-v="${i}" data-d="1" aria-label="More portions">+</button></span><button class="sq" data-a="sel" data-v="${i}" aria-label="Remove ${esc(A[i].name)}">×</button></li>`).join('')}</ul><p class="soft sm" style="margin:8px 0 18px">The number is how many portions to cook and shop for.</p><div class="row"><button data-a="pickgo">Change recipes</button><button class="bad" data-a="clearmenu">Clear</button></div>`);
+}
+function vShop(){
+ const{L}=shopL(),X=S.shop.x,d=S.shop.done,tot=L.length+X.length,got=L.filter(g=>d[g.k]).length+X.filter(e=>d['+'+e.id]).length;
+ if(!$('#mv'))$('#view').innerHTML='<div id="mv"></div><form id="xf" class="row" style="margin-top:22px;max-width:560px"><input id="xi" class="grow" placeholder="Add something else, like dish soap" aria-label="Add another item"><button>Add</button></form>';
+ const li=(k,b,sub,x)=>`<li><label class="${d[k]?'on':''}"><input type="checkbox" id="g-${esc(k)}" data-a="got" data-v="${esc(k)}"${d[k]?' checked':''}><span>${b}${sub?`<span class="soft sm" style="display:block">${sub}</span>`:''}</span></label>${x}<button class="sq txt" data-a="unshop" data-v="${esc(k)}" aria-label="Remove from list">×</button></li>`;
+ paint($('#mv'),!S.ready?'<p class="soft">Opening your list…</p>':!tot?`<div class="empty"><span class="pic">${art('Salad')}</span><div><h1>Your grocery list is empty</h1><p>Open a recipe and tap Add to grocery list, or type something below.</p><a class="b go" href="#recipes">Browse recipes</a></div></div>`:
+ `<div class="top"><h1>Grocery list</h1><button class="go" data-a="copylist">Copy list</button>${dl?'<button data-a="savelist">Save as file</button>':''}</div><div class="tool" style="margin-top:0">${seg()}</div><div class="row"><p style="margin-right:auto"><b>${got===tot?'All done':tot-got+' to get'}</b><span class="soft">, ${got} in the basket</span></p>${got?'<button class="txt" data-a="cleargot">Clear ticked</button>':''}<button class="txt bad" data-a="clearshop">Clear all</button></div><div class="prog" style="margin-bottom:6px"><i style="width:${got/tot*100}%"></i></div>
+ <div class="gro shop">${AIS.map(a=>{const g=L.filter(x=>x.a===a);return g.length?`<section><h3>${a}</h3><ul>${g.map(x=>li(x.k,`<b>${esc(x.name)}</b> ${esc(x.amt)}`,esc([...x.from].join(', ')),x.miss?`<button class="txt sm" data-a="weigh" data-v="${esc(x.name)}">Set weight</button>`:'')).join('')}</ul></section>`:''}).join('')}${X.length?`<section><h3>Also</h3><ul>${X.map(e=>li('+'+e.id,`<b>${esc(e.t)}</b>`,'','')).join('')}</ul></section>`:''}</div>`);
 }
 
 /* ---------- books and sign-in ---------- */
@@ -510,12 +529,12 @@ function vBooks(){
 /* ---------- routing ---------- */
 let cur;
 function render(force){
- const h=location.hash.slice(1)||'recipes',[v,...x]=h.split('-'),id=x.join('-'),first=cur!==h;if(first){cur=h;const w=$('#view');w._h=null;if(v!=='menu'||$('#mv'))w.innerHTML='';scrollTo(0,0);acShut()}
- const n=Object.keys(S.menu.sel).filter(i=>all()[i]).length;$('#mc').textContent=n?` (${n})`:'';
+ const h=location.hash.slice(1)||'recipes',[v,...x]=h.split('-'),id=x.join('-'),first=cur!==h;if(first){cur=h;const w=$('#view');w._h=null;w.innerHTML='';scrollTo(0,0);acShut()}
+ const n=Object.keys(S.menu.sel).filter(i=>all()[i]).length;$('#mc').textContent=n||'';{const g=shopL();$('#gc').textContent=g.L.filter(x=>!S.shop.done[x.k]).length+S.shop.x.filter(x=>!S.shop.done['+'+x.id]).length||''}
  document.querySelectorAll('nav a').forEach(a=>{const k=a.hash.slice(1);k===v||k==='menu'&&v==='cook'||k==='recipes'&&/^(recipe|new|edit)$/.test(v)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  tray();setTimeout(tick);paint($('#bar'),v==='recipes'&&S.pick?`<div class="bar"><div class="wrap row"><b>${n} selected</b><button class="txt" data-a="pick">Cancel</button><button class="go" data-a="tomenu"${n?'':' disabled'}>Make grocery list</button></div></div>`:'');
  $('nav').hidden=$('#who').hidden=S.ready&&!S.member;if(S.ready&&!S.member){paint($('#bar'),'');return vGate()}
- if(v==='recipe')vRecipe(id);else if(v==='menu')vMenu();else if(v==='cook')vCook(id);else if(v==='books')vBooks();else if(v==='ingredients')vLib(first);else if(v==='new'||v==='edit'){if(first||force||!$('#ed'))vForm(v==='edit'?id:'',first)}else vList(first||!$('#q'));
+ if(v==='recipe')vRecipe(id);else if(v==='menu')vMenu();else if(v==='groceries')vShop();else if(v==='cook')vCook(id);else if(v==='books')vBooks();else if(v==='ingredients')vLib(first);else if(v==='new'||v==='edit'){if(first||force||!$('#ed'))vForm(v==='edit'?id:'',first)}else vList(first||!$('#q'));
 }
 addEventListener('hashchange',()=>render());
 const redo=f=>{f();arrange();keep();vForm(D.isNew?'':D.id)};
@@ -524,7 +543,7 @@ const sure=(t,p,l,fn)=>{ask(`<form><h2>${esc(t)}</h2><p>${esc(p)}</p><div class=
 const setSel=(id,p)=>{const m=clone(S.menu);p?m.sel[id]=p:delete m.sel[id];priv('menu',m)};
 const newDraftOk=(fn)=>{const d=D?.isNew?D:LS.get(slot(''),null);if(d&&(d.name||d.ings?.length||d.steps?.some(x=>x.t)))sure('Replace your unsaved recipe?',`“${d.name||'Untitled'}” hasn’t been saved. Reading a new recipe will replace it.`,'Replace it',fn);else fn()};
 /* phones keep old copies of the page, so ask the site which version is current */
-const VERSION=9;let newest=VERSION,asked0=0;const checkNew=async()=>{if(Date.now()-asked0<6e4)return;asked0=Date.now();try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(v>VERSION){newest=v;$('#new').hidden=false}}catch{}};
+const VERSION=10;let newest=VERSION,asked0=0;const checkNew=async()=>{if(Date.now()-asked0<6e4)return;asked0=Date.now();try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(v>VERSION){newest=v;$('#new').hidden=false}}catch{}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()});checkNew();
 const ACT={
  bon(){redo(()=>D.batch={makes:+D.serves||12,per:12,at:1});$('#bp').focus()},boff(){redo(()=>{delete D.batch;D.steps.forEach(x=>delete x.b)})},
@@ -555,11 +574,18 @@ const ACT={
  unshot(v){URL.revokeObjectURL(SC.f[v].u);SC.f.splice(v,1);scanDlg()},readscan(){readScan()},stopscan(){SC?.ctl?.abort()},
  zoomsrc(v){ask(`<img src="${SRC.f[v].u}" alt="Original page"><div class="row" style="margin-top:10px;justify-content:center"><button data-a="shut">Close</button></div>`,1)},
  other(v){newDraftOk(()=>{SC={f:SRC.f,en:SRC.en,name:D?.name||SRC.name};readScan(v)})},
- pick(){S.pick=!S.pick;render()},pickgo(){S.pick=true;location.hash='#recipes'},tomenu(){S.pick=false;location.hash='#menu'},
+ pick(){S.pick=!S.pick;render()},pickgo(){S.pick=true;location.hash='#recipes'},tomenu(){S.pick=false;location.hash='#menu';setTimeout(()=>ACT.shopmenu(),60)},
  cat(v){S.cat=v;render()},uning(v){S.ings.splice(v,1);render()},clear(){Object.assign(S,{q:'',cat:'',ings:[],max:0,book:''});LS.set('book','');vList(1)},
  sel(v){setSel(v,v in S.menu.sel?0:(ck(v).p||all()[v]?.serves||1))},mp(v,e){setSel(v,Math.max(1,S.menu.sel[v]+ +e.dataset.d))},
- clearmenu(){sure('Clear the menu?','This removes the selected recipes, checkmarks and extra items. Your recipes stay.','Clear menu',()=>priv('menu',{sel:{},have:{},extra:[]}))},
- have(v){const m=clone(S.menu);m.have[v]?delete m.have[v]:m.have[v]=true;priv('menu',m)},unx(v){const m=clone(S.menu);m.extra=m.extra.filter(e=>e.id!==v);priv('menu',m)},
+ clearmenu(){sure('Clear the menu?','This removes the recipes from the menu. The recipes themselves and your grocery list stay.','Clear menu',()=>priv('menu',{sel:{},have:{},extra:[]}))},
+ hv(v,e){if(e)e.checked?HV.have.add(v):HV.have.delete(v);const b=$('#hvgo');if(!b)return;const n=document.querySelectorAll('.hv input:not(:checked)').length;b.textContent=n?`Add ${n} item${n>1?'s':''}`:'I have everything'},
+ hvmul(v){for(const i in HV.base)HV.ids[i]=HV.base[i]*v;hvDraw()},
+ shopone(v){const r=all()[v],b=r.serves||1;haveDlg({[v]:ck(v).p||b},{[v]:b},r.name)},
+ shopmenu(){const A=all(),ids=Object.fromEntries(Object.entries(S.menu.sel).filter(([i])=>A[i]));haveDlg({...ids},ids,Object.keys(ids).map(i=>`${A[i].name} (${ids[i]})`).join(', '))},
+ got(v){const d={...S.shop.done};d[v]?delete d[v]:d[v]=1;priv('shop',{...S.shop,done:d})},
+ unshop(v){const d={...S.shop.done};delete d[v];priv('shop',{e:S.shop.e.filter(x=>ek(x)!==v),x:S.shop.x.filter(x=>'+'+x.id!==v),done:d})},
+ cleargot(){const d=S.shop.done;priv('shop',{e:S.shop.e.filter(x=>!d[ek(x)]),x:S.shop.x.filter(x=>!d['+'+x.id]),done:{}});toast('Ticked items cleared.')},
+ clearshop(){sure('Clear the grocery list?','Everything on it will be removed. Your recipes and menu stay.','Clear list',()=>priv('shop',{e:[],x:[],done:{}}))},
  unit(v){S.unit=v;LS.set('unit',v);render()},
  por(v){const id=cur.slice(7),c=clone(ck(id));c.p=Math.max(1,(c.p||all()[id].serves||1)+ +v);priv('cook-'+id,c)},
  zoom(v){ask(`<img data-ph="${esc(v)}" src="${src(v)}" alt="Step photo"><div class="row" style="margin-top:10px;justify-content:center"><button data-a="shut">Close</button></div>`,1)},shut,
@@ -608,11 +634,11 @@ $('#ac').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&A
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(b){const el=b.closest('.sr').querySelector('textarea');el.focus();insert(el,b.dataset.ins)}});
 document.addEventListener('focusin',e=>{if(e.target.matches('.sr textarea'))chips(e.target)});
 document.addEventListener('focusout',e=>{if(e.target.dataset?.ac)setTimeout(()=>{if(AC&&document.activeElement!==AC.el)acShut()},150)});
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='lq')vLib();if(t.id==='q'){S.q=t.value;render()}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='lq')vLib();if(t.id==='hvp'&&+t.value>0){HV.ids[Object.keys(HV.ids)[0]]=Math.min(2000,+t.value);paint($('#hvl'),hvList());ACT.hv();document.querySelectorAll('#hvs [data-a=hvmul]').forEach(b=>{const i=Object.keys(HV.ids)[0];b.setAttribute('aria-pressed',Math.abs(HV.ids[i]-HV.base[i]*b.dataset.v)<.01)});$('#hvs')._h=null}if(t.id==='q'){S.q=t.value;render()}
  const p=t.dataset.p;if(p&&D&&t.id!=='e-cat'){const k=p.split('.');let o=D;while(k.length>1)o=o[k.shift()];o[k[0]]=t.type==='checkbox'?t.checked:t.value;if(/^ings/.test(p)&&o.ck){delete o.ck;t.closest('.ir').classList.remove('ck')}keep();if(/^ings/.test(p))hints();if(t.dataset.ac)acOpen(t);if(t.matches('.sr textarea')){chips(t);tlines()}}});
 document.addEventListener('submit',async e=>{e.preventDefault();const i=e.target.id;
  if(i==='ed')saveDraft($('#sv'));
- if(i==='xf'){const t=$('#xi').value.trim();if(t){$('#xi').value='';const m=clone(S.menu);m.extra.push({id:uid6(),t});priv('menu',m)}}
+ if(i==='xf'){const t=$('#xi').value.trim();if(t){$('#xi').value='';priv('shop',{...S.shop,x:[...S.shop.x,{id:uid6(),t}]})}}
  if(i==='pf'){const m=$('#pe').value;try{await B.people.add(m);S.people=await B.people.list();$('#pe').value='';render();toast('Added. Now send them the link to this page.')}catch(e){toast(e?.detail?.includes('duplicate')?'They’re already on the list.':why(e))}}
  if(i==='bf'){const t=$('#bn').value.trim();if(!t)return;const b=S.books[S.uid];try{await B.saveBook(t);S.books[S.uid]={...b,title:t};toast(b?'Book renamed.':'Your book is ready.');render()}catch(x){toast(why(x))}}});
 $('#dlg').addEventListener('close',()=>{if($('#dlg').open)return;$('#dlg').onsubmit=null;if(SC){SC.ctl?.abort();SC=null}});
