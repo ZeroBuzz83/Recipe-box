@@ -61,7 +61,8 @@ window.Planner = (() => {
       if (own && Array.isArray(s.need)) { const k = s.need.map(id => steps.findIndex(x => x.id === id)).filter(n => n >= 0 && n < i); if (k.length || !s.need.length) need = k; }
       if (isPre) pre = i; else if (isWater) water = i;
       else { if (MEANWHILE.test(t)) front.push(i); else front = [i]; prev = need; }
-      return { ...e, need: [...new Set(need)].sort((a, b) => a - b), oven: isPre || uses ? temp : null, pre: isPre, own };
+      return { ...e, need: [...new Set(need)].sort((a, b) => a - b), oven: isPre || uses ? temp : null, pre: isPre, own,
+        bat: s.b ?? (!isPre && e.p > 0 && (uses || /\b(sheets?|trays?|teglia|teglie|placca)\b/i.test(t))) };
     });
     // A part nobody mentions still has to be ready before the last part is put together.
     const last = steps.map((s, i) => i).filter(i => parts.length && steps[i].g === at), spare = [...ends].filter(([h]) => !used.has(h)).flatMap(([, f]) => f);
@@ -75,7 +76,14 @@ window.Planner = (() => {
      Returns {T, list:[{k, r, n, s, w, p, need, ...}], alone, clash}. Times are minutes from now. */
   const plan = (recipes, state = {}, pin = null) => {
     const all = new Map(), alias = {}; let alone = 0;
-    recipes.forEach((r, ri) => timing(r.steps, r.parts).forEach((x, n) => { const k = r.id + "~" + r.steps[n].id; alone += x.w + x.p; all.set(k, { ...x, k, r: ri, n, need: x.need.map(m => r.id + "~" + r.steps[m].id) }); }));
+    recipes.forEach((r, ri) => timing(r.steps, r.parts).forEach((x, n) => { 
+      // r.loads: how many oven loads the recipe takes. Steps done per batch become one task per load.
+      const T = timing(r.steps, r.parts), L = m => T[m].bat ? r.loads || 1 : 1, key = (m, b) => r.id + "~" + r.steps[m].id + (L(m) > 1 ? "~" + b : ""), c = L(n);
+      for (let b = 1; b <= c; b++) {
+        const w = b > 1 && x.oven && !x.w ? 1 : x.w, k = key(n, b); alone += w + x.p; // a minute to swap trays
+        all.set(k, { ...x, w, k, r: ri, n, b, of: c, need: [...x.need.map(m => key(m, c > 1 && L(m) > 1 ? b : L(m))), ...(b > 1 ? [key(n, b - 1)] : [])] });
+      }
+    }));
     // One oven: heat it once for dishes that share a temperature.
     const heat = {};
     for (const x of all.values()) if (x.pre && x.oven && !x.need.length) { const h = heat[x.oven]; if (!h) heat[x.oven] = x; else { alias[x.k] = h.k; h.p = Math.max(h.p, x.p); (h.also ??= []).push(x.r); all.delete(x.k); } }
